@@ -1,0 +1,128 @@
+# Pomodoro Tracker - backend configuration ==========================================================
+#
+# Secrets are NEVER stored in this file. They are read from the environment. For local development
+# put them in a .env file in this directory (git ignored) - copy .env.example to get started. Real
+# environment variables always win over the .env file, so CI, docker compose and production inject
+# the same names without needing a file on disk.
+
+spring:
+  config:
+    import: "optional:file:./.env[.properties]"
+
+  application:
+    name: pomodoro-tracker
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/pomodoro}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  # Flyway owns the schema. `validate` makes Hibernate check its mappings against what the
+  # migrations produced and refuse to start on a mismatch, rather than quietly changing tables.
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+# Every value the API refuses a request over lives here rather than in an annotation constant, so
+# the bounds can be tuned per environment and the tests can assert against the configured number.
+session:
+  validation:
+    # 60s is short enough for a demo pomodoro, 4 hours is longer than any credible single interval.
+    minimum-duration-seconds: 60
+    maximum-duration-seconds: 14400
+
+analytics:
+  # How much history the dashboard asks for by default.
+  default-days: 14
+  maximum-days: 365
+
+blog:
+  search:
+    maximum-page-size: 50
+  summary:
+    recent-reading-limit: 10
+    most-read-limit: 5
+  # Reading time follows the same rule as focus time: the server credits it, the browser only says
+  # it is still showing the post. See ReadingTimeTrackerImpl.
+  reading:
+    # Average adult silent reading speed. Drives "N min read" and how long a post takes to count.
+    words-per-minute: 220
+    # A post counts as read after this share of its estimated reading time - and not before the
+    # reader has scrolled this far down it. Never sooner than minimum-seconds-to-complete.
+    completion-ratio: 0.5
+    completion-scroll-percent: 90
+    minimum-seconds-to-complete: 20
+    # The page sends a heartbeat this often while it is visible. The server credits the time between
+    # two heartbeats, but never more than interval + grace for any one gap.
+    heartbeat-interval-seconds: 10
+    heartbeat-grace-seconds: 5
+    # After this much credited reading the reader is asked whether they are still there, and has
+    # timeout seconds to press the button before the clock stops.
+    engagement-check-interval-seconds: 45
+    engagement-check-timeout-seconds: 20
+
+jwt:
+  # 12 hours. Long enough that a demo never expires mid-timer, short enough to still be a session.
+  life-in-milliseconds: ${JWT_LIFE_IN_MILLISECONDS:43200000}
+  secret: ${JWT_SECRET}
+
+password:
+  validation:
+    minimum-length: 8
+    maximum-length: 72
+
+display-name:
+  validation:
+    minimum-length: 2
+    maximum-length: 64
+
+# The frontend is served from a different origin in development (vite on 3000), so the browser
+# preflights every API call.
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:4173}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - health
+          - info
+  endpoint:
+    health:
+      show-details: when-authorized
+
+logging:
+  level:
+    org:
+      springframework:
+        security: INFO
+      hibernate:
+        SQL: INFO

@@ -1,0 +1,66 @@
+# The whole application - database, API and web - with one command:
+#
+#     cp .env.example .env && docker compose up --build
+#
+# Then open http://localhost:3000. Only the frontend publishes a port: the browser talks to nginx,
+# nginx forwards /api to the backend over the compose network, and Postgres is not reachable from
+# the host at all. That is the same single-origin arrangement the vite dev server creates locally,
+# which is why there is no CORS configuration in the running system.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-pomodoro}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - pomodoro-db:/var/lib/postgresql/data
+    healthcheck:
+      # The backend runs Flyway on startup and fails if the database is not there yet, so this is
+      # what makes `up` work first time rather than on the second attempt.
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-pomodoro}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-pomodoro}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env - see .env.example}
+      JWT_LIFE_IN_MILLISECONDS: ${JWT_LIFE_IN_MILLISECONDS:-43200000}
+      SERVER_PORT: 8080
+      # Same origin in production, so the browser never makes a cross origin API call and this
+      # list is only here for anyone who puts the API on its own hostname.
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q --spider http://localhost:8080/actuator/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    expose:
+      - '8080'
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - '${WEB_PORT:-3000}:80'
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pomodoro-db:

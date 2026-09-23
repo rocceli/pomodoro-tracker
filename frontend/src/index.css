@@ -1,0 +1,95 @@
+@import 'tailwindcss';
+
+/*
+ * Colours are declared once as raw tokens and referenced by role everywhere else, so the dark mode
+ * below is a swap of values rather than a second stylesheet. `@theme inline` then exposes them to
+ * Tailwind under shadcn-style role names (bg-card, text-muted-foreground, border-border, ...).
+ *
+ * The chart colours are the validated data-viz palette: a single sequential blue, stepped
+ * separately for each surface rather than flipped automatically. Recharts reads the raw tokens
+ * (var(--grid), var(--series-1)) directly, because it takes colours as SVG attributes, not classes.
+ */
+:root {
+  color-scheme: light dark;
+
+  --surface-0: #f4f4f2;
+  --surface-1: #fcfcfb;
+  --border: #e3e2de;
+  --grid: #e3e2de;
+  --hover: rgba(11, 11, 11, 0.04);
+
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #6f6e6a;
+
+  --series-1: #2a78d6;
+  --series-1-hover: #256abf;
+
+  --good: #1baf7a;
+  --critical: #e34948;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-0: #111110;
+    --surface-1: #1a1a19;
+    --border: #383835;
+    --grid: #383835;
+    --hover: rgba(255, 255, 255, 0.06);
+
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #9b9a91;
+
+    --series-1: #3987e5;
+    --series-1-hover: #5598e7;
+
+    --good: #199e70;
+    --critical: #e66767;
+  }
+}
+
+@theme inline {
+  --color-background: var(--surface-0);
+  --color-card: var(--surface-1);
+  --color-border: var(--border);
+  --color-accent: var(--hover);
+
+  --color-foreground: var(--text-primary);
+  --color-subtle-foreground: var(--text-secondary);
+  --color-muted-foreground: var(--text-muted);
+
+  --color-primary: var(--series-1);
+  --color-primary-hover: var(--series-1-hover);
+  --color-primary-foreground: #ffffff;
+
+  --color-success: var(--good);
+  --color-destructive: var(--critical);
+
+  --radius-lg: 0.625rem;
+
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  /* Tailwind's preflight defaults borders to currentColor; every border here is a hairline. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+
+  body {
+    @apply bg-background font-sans leading-normal text-foreground antialiased;
+  }
+
+  /* Inline links inside running text; nav and card titles override this with their own classes. */
+  a {
+    @apply text-primary;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+}

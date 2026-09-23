@@ -1,0 +1,84 @@
+# Integration test configuration ====================================================================
+#
+# Activated by @ActiveProfiles( "integrationtest" ) on BaseIT.
+#
+# The datasource is deliberately absent: BaseIT starts a Postgres container and @ServiceConnection
+# points Spring at it, so the tests need no database on the machine and cannot touch a real one.
+# Flyway then builds the schema in that container from the same migrations production runs.
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  jackson:
+    default-property-inclusion: non_null
+
+# A fixed key: the tests sign and verify their own tokens, and a value in the file means the suite
+# does not need a .env. Never reuse this anywhere that matters - it is in version control.
+jwt:
+  secret: integration-test-signing-key-that-is-long-enough-for-hs256
+  life-in-milliseconds: 3600000
+
+# These must mirror src/main/resources/application.yml: the tests assert on the numbers the API
+# quotes back in its 422 messages.
+session:
+  validation:
+    minimum-duration-seconds: 60
+    maximum-duration-seconds: 14400
+
+analytics:
+  default-days: 14
+  maximum-days: 365
+
+# The search and summary limits mirror application.yml. The reading rules deliberately do not: they
+# are shrunk so BlogIT can watch a post get read, and an engagement check get issued, in a second of
+# real time. Every other path through the rules is covered by ReadingTimeTrackerTest, which drives
+# them with exact instants instead of a clock.
+blog:
+  search:
+    maximum-page-size: 50
+  summary:
+    recent-reading-limit: 10
+    most-read-limit: 5
+  reading:
+    words-per-minute: 6000
+    completion-ratio: 0.1
+    completion-scroll-percent: 90
+    minimum-seconds-to-complete: 1
+    heartbeat-interval-seconds: 15
+    heartbeat-grace-seconds: 10
+    engagement-check-interval-seconds: 1
+    engagement-check-timeout-seconds: 30
+
+password:
+  validation:
+    minimum-length: 8
+    maximum-length: 72
+
+display-name:
+  validation:
+    minimum-length: 2
+    maximum-length: 64
+
+cors:
+  allowed-origins: http://localhost:3000
+
+logging:
+  level:
+    org:
+      springframework: WARN
+      hibernate: WARN
+      testcontainers: WARN
+    com:
+      github:
+        dockerjava: WARN
